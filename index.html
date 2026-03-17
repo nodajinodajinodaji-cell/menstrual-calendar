@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>🌸 생리 달력</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { font-family: -apple-system, 'Noto Sans KR', sans-serif; background: #F4FBF6; min-height: 100vh; }
+.app { max-width: 480px; margin: 0 auto; padding: 16px 13px 80px; }
+
+.header { text-align: center; margin-bottom: 16px; }
+.header h1 { font-size: 21px; font-weight: 700; color: #3A8C5C; }
+.header p { font-size: 11px; color: #9E7A87; margin-top: 3px; }
+
+.month-nav { display: flex; align-items: center; justify-content: space-between; background: white; border-radius: 16px; padding: 11px 18px; box-shadow: 0 2px 12px rgba(58,140,92,0.1); margin-bottom: 12px; }
+.month-nav button { background: none; border: none; font-size: 26px; cursor: pointer; color: #3A8C5C; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.month-nav button:active { background: #F0FAF3; }
+.month-title { font-size: 17px; font-weight: 700; color: #2D1B24; }
+
+.calendar { background: white; border-radius: 20px; padding: 14px 8px; box-shadow: 0 2px 20px rgba(58,140,92,0.1); margin-bottom: 12px; }
+.weekdays { display: grid; grid-template-columns: repeat(7,1fr); gap: 3px; margin-bottom: 4px; }
+.weekday { text-align: center; font-size: 11px; font-weight: 600; padding: 3px 0; color: #9E7A87; }
+.weekday.sun { color: #3A8C5C; }
+.weekday.sat { color: #7A9FE8; }
+
+.days { display: grid; grid-template-columns: repeat(7,1fr); gap: 3px; }
+.day {
+  min-height: 56px; display: flex; flex-direction: column; align-items: center;
+  justify-content: flex-start; padding-top: 7px;
+  border-radius: 12px; cursor: pointer; border: none;
+  background: transparent; font-family: inherit; width: 100%;
+}
+.day:active { opacity: 0.7; }
+.day.empty { cursor: default; pointer-events: none; }
+
+/* 오늘 */
+.day.today { outline: 2.5px solid #3A8C5C !important; }
+.day.today .day-num { font-weight: 800 !important; font-size: 15px !important; }
+.day.today:not(.period-start):not(.period-mid):not(.period-end):not(.ovulation):not(.fertile):not(.next-period) { background: #F0FAF3; }
+.day.today:not(.period-start):not(.period-mid):not(.period-end) .day-num { color: #3A8C5C !important; }
+
+/* 생리 시작일 - 진한 핑크 */
+.day.period-start { background: #3A8C5C; }
+
+/* 생리 기간 중 - 연한 핑크 */
+.day.period-mid { background: #A8D5B5; }
+
+/* 생리 마지막날 - 중간 핑크 */
+.day.period-end { background: #5BAF7A; }
+
+/* 가임기 - 연한 노란/주황 계열 */
+.day.fertile { background: #FFF8E7; outline: 1.5px solid #FFD88A; }
+.day.fertile .day-num { color: #C47A00; }
+.day.fertile .pred-label { color: #C47A00; }
+
+/* 배란 예상 - 파란 계열 */
+.day.ovulation { background: #EEF4FF; outline: 1.5px solid #B8D0FF; }
+
+/* 다음 생리 예상 - 점선 */
+.day.next-period { background: #EDFAF2; outline: 1.5px dashed #7DC99A; }
+
+/* 날짜 숫자 색상 */
+.day-num { font-size: 14px; line-height: 1; color: #2D1B24; }
+.day.sun .day-num { color: #3A8C5C; }
+.day.sat .day-num { color: #6080D0; }
+.day.today:not(.period-start):not(.period-mid):not(.period-end) .day-num { font-weight: 700; color: #3A8C5C; }
+.day.period-start .day-num,
+.day.period-mid .day-num,
+.day.period-end .day-num { font-weight: 700; color: white; }
+.day.ovulation .day-num { color: #4A7FE8; }
+.day.next-period .day-num { color: #3A8C5C; }
+
+/* 뱃지 */
+.period-badge {
+  margin-top: 3px; font-size: 8px; font-weight: 700;
+  padding: 1px 4px; border-radius: 20px; white-space: nowrap; line-height: 1.5;
+}
+.day.period-start .period-badge,
+.day.period-mid .period-badge,
+.day.period-end .period-badge { background: rgba(255,255,255,0.3); color: white; }
+.day:not(.period-start):not(.period-mid):not(.period-end) .period-badge { background: #D6F0E0; color: #2A6E44; }
+
+.pred-label { margin-top: 2px; font-size: 7.5px; font-weight: 700; white-space: nowrap; line-height: 1.4; }
+.day.ovulation .pred-label { color: #4A7FE8; }
+.day.next-period .pred-label { color: #3A8C5C; }
+
+/* 통계 */
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.stat-card { background: white; border-radius: 16px; padding: 14px; box-shadow: 0 2px 10px rgba(58,140,92,0.08); }
+.stat-label { font-size: 10px; color: #9E7A87; font-weight: 600; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.3px; }
+.stat-value { font-size: 22px; font-weight: 700; color: #3A8C5C; line-height: 1; }
+.stat-unit { font-size: 11px; color: #9E7A87; margin-left: 2px; }
+.stat-sub { font-size: 10px; color: #9E7A87; margin-top: 4px; }
+.stat-card.blue .stat-value { color: #4A7FE8; }
+.stat-na { font-size: 13px; color: #ccc; font-weight: 500; }
+
+/* 레전드 */
+.legend { background: white; border-radius: 14px; padding: 11px 14px; box-shadow: 0 2px 8px rgba(58,140,92,0.08); margin-bottom: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #9E7A87; }
+.legend-dot { width: 13px; height: 13px; border-radius: 4px; flex-shrink: 0; }
+
+/* 기록 */
+.records { background: white; border-radius: 16px; padding: 14px; box-shadow: 0 2px 12px rgba(58,140,92,0.08); }
+.records h3 { font-size: 11px; font-weight: 700; color: #9E7A87; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+.record-item { display: flex; align-items: center; justify-content: space-between; background: #F0FAF3; border-radius: 10px; padding: 9px 11px; margin-bottom: 5px; }
+.rec-main { font-size: 13px; font-weight: 500; color: #2D1B24; }
+.rec-sub { font-size: 10px; color: #9E7A87; margin-top: 2px; }
+.record-item button { background: none; border: none; cursor: pointer; font-size: 15px; color: #9E7A87; padding: 4px 7px; flex-shrink: 0; }
+.empty-msg { text-align: center; color: #9E7A87; font-size: 13px; padding: 14px 0; line-height: 1.8; }
+
+/* 모달 */
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 20px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.overlay.show { opacity: 1; pointer-events: all; }
+.modal { background: white; border-radius: 24px; padding: 26px 22px; width: 100%; max-width: 310px; box-shadow: 0 8px 40px rgba(58,140,92,0.3); transform: translateY(16px); transition: transform 0.2s; }
+.overlay.show .modal { transform: translateY(0); }
+.modal h3 { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+.modal-sub { font-size: 12px; color: #9E7A87; margin-bottom: 18px; line-height: 1.5; }
+.modal-date-highlight { font-weight: 700; color: #3A8C5C; }
+
+/* 날짜 입력 영역 */
+.date-inputs { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+.date-row { display: flex; align-items: center; gap: 10px; }
+.date-row label { font-size: 12px; font-weight: 700; color: #9E7A87; width: 52px; flex-shrink: 0; }
+.date-row .date-val {
+  flex: 1; padding: 10px 12px; border-radius: 10px;
+  border: 1.5px solid #B8E2C6; font-size: 13px; font-weight: 600;
+  color: #2D1B24; background: #F4FBF6; font-family: inherit;
+  cursor: pointer; text-align: left;
+}
+.date-row .date-val.filled { border-color: #3A8C5C; background: #F0FAF3; color: #3A8C5C; }
+
+/* 끝날 입력 없이 저장 옵션 */
+.skip-end { font-size: 11px; color: #9E7A87; text-align: center; margin-bottom: 14px; }
+.skip-end span { color: #3A8C5C; text-decoration: underline; cursor: pointer; }
+
+.modal-btns { display: flex; gap: 10px; }
+.modal-btns button { flex: 1; padding: 13px; border-radius: 13px; border: none; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.btn-cancel { background: #F0FAF3; color: #9E7A87; }
+.btn-ok { background: #3A8C5C; color: white; }
+.btn-ok:disabled { background: #7DC99A; cursor: not-allowed; }
+
+/* 날짜 선택 팝업 */
+.date-picker-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: flex-end; justify-content: center; z-index: 300; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+.date-picker-overlay.show { opacity: 1; pointer-events: all; }
+.date-picker {
+  background: white; border-radius: 28px 28px 0 0;
+  padding: 0 0 40px; width: 100%; max-width: 480px;
+  box-shadow: 0 -4px 30px rgba(58,140,92,0.15);
+}
+.dp-handle {
+  width: 38px; height: 4px; background: #E0E0E0; border-radius: 2px;
+  margin: 12px auto 0;
+}
+.dp-header {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid #F0F0F0;
+}
+.dp-header h4 {
+  font-size: 16px; font-weight: 700; color: #2D1B24;
+  text-align: center; margin-bottom: 14px;
+}
+.dp-month-nav {
+  display: flex; align-items: center; justify-content: space-between;
+  background: #F4FBF6; border-radius: 14px; padding: 6px 8px;
+}
+.dp-month-nav button {
+  background: white; border: none; cursor: pointer;
+  width: 34px; height: 34px; border-radius: 10px;
+  font-size: 18px; color: #3A8C5C; display: flex;
+  align-items: center; justify-content: center;
+  box-shadow: 0 1px 4px rgba(58,140,92,0.15);
+}
+.dp-month-nav span {
+  font-size: 15px; font-weight: 700; color: #2D1B24;
+}
+.dp-body { padding: 14px 16px 0; }
+.dp-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 3px; }
+.dp-weekday {
+  text-align: center; font-size: 11px; font-weight: 700;
+  color: #B0B0B0; padding: 4px 0 8px;
+}
+.dp-weekday.sun { color: #E07070; }
+.dp-weekday.sat { color: #7A9FE8; }
+.dp-day {
+  aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; cursor: pointer; border: none; background: transparent;
+  font-size: 14px; color: #2D1B24; font-family: inherit; font-weight: 500;
+  transition: background 0.15s;
+}
+.dp-day.empty { cursor: default; }
+.dp-day.disabled { color: #D8D8D8; cursor: not-allowed; }
+.dp-day.today:not(.selected) {
+  color: #3A8C5C; font-weight: 700;
+  outline: 2px solid #B8E2C6;
+}
+.dp-day.selected {
+  background: #3A8C5C; color: white; font-weight: 700;
+  box-shadow: 0 3px 10px rgba(58,140,92,0.4);
+}
+.dp-day.in-range { background: #D6F0E0; border-radius: 0; }
+.dp-day.range-start { background: #3A8C5C; color: white; font-weight: 700; border-radius: 50% 0 0 50%; }
+.dp-day.range-end { background: #3A8C5C; color: white; font-weight: 700; border-radius: 0 50% 50% 0; }
+.dp-day.sun:not(.selected):not(.disabled) { color: #E07070; }
+.dp-day.sat:not(.selected):not(.disabled) { color: #7A9FE8; }
+.dp-day:not(.empty):not(.disabled):not(.selected):active { background: #EDFAF2; border-radius: 50%; }
+
+.toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(10px); background: #2D1B24; color: white; padding: 10px 20px; border-radius: 20px; font-size: 13px; opacity: 0; transition: all 0.3s; pointer-events: none; white-space: nowrap; z-index: 400; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>🌸 나의 생리 달력</h1>
+    <p>날짜를 눌러서 생리 기간을 기록하세요</p>
+  </div>
+
+  <div class="month-nav">
+    <button onclick="changeMonth(-1)">‹</button>
+    <span class="month-title" id="monthTitle"></span>
+    <button onclick="changeMonth(1)">›</button>
+  </div>
+
+  <div class="calendar">
+    <div class="weekdays">
+      <div class="weekday sun">일</div>
+      <div class="weekday">월</div>
+      <div class="weekday">화</div>
+      <div class="weekday">수</div>
+      <div class="weekday">목</div>
+      <div class="weekday">금</div>
+      <div class="weekday sat">토</div>
+    </div>
+    <div class="days" id="days"></div>
+  </div>
+
+  <div class="stats-grid" id="statsGrid"></div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#3A8C5C"></div> 생리 시작</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#A8D5B5"></div> 생리 중</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#5BAF7A"></div> 생리 끝</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#EEF4FF;outline:1px solid #B8D0FF"></div> 배란 예상</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#EDFAF2;outline:1px dashed #7DC99A"></div> 다음 생리 예상</div>
+  </div>
+
+  <div class="records">
+    <h3>📋 기록된 생리 기간</h3>
+    <div id="recordList"></div>
+  </div>
+</div>
+
+<!-- 등록 모달 -->
+<div class="overlay" id="overlay" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h3>생리 기간 등록</h3>
+    <div class="modal-sub" id="modalSub"></div>
+    <div class="date-inputs">
+      <div class="date-row">
+        <label>시작일</label>
+        <button class="date-val" id="startBtn" onclick="openPicker('start')">날짜 선택</button>
+      </div>
+      <div class="date-row">
+        <label>끝난날</label>
+        <button class="date-val" id="endBtn" onclick="openPicker('end')">날짜 선택</button>
+      </div>
+    </div>
+    <div class="skip-end">끝난 날을 모르면 <span onclick="confirmAdd(true)">시작일만 저장</span>할 수 있어요</div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">취소</button>
+      <button class="btn-ok" id="btnOk" onclick="confirmAdd(false)" disabled>저장하기 ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- 날짜 선택 팝업 -->
+<div class="date-picker-overlay" id="dpOverlay" onclick="closePicker(event)">
+  <div class="date-picker" onclick="event.stopPropagation()">
+    <div class="dp-handle"></div>
+    <div class="dp-header">
+      <h4 id="dpTitle"></h4>
+      <div class="dp-month-nav" id="dpMonthNav"></div>
+    </div>
+    <div class="dp-body">
+      <div id="dpGrid"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var cy=new Date().getFullYear(), cm=new Date().getMonth();
+// cycles: [{start:'YYYY-MM-DD', end:'YYYY-MM-DD' or null}]
+var cycles=[], pending={start:null,end:null}, pickerMode=null;
+var MONTHS=['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+
+function key(y,m,d){return y+'-'+pad(m+1)+'-'+pad(d);}
+function pad(n){return String(n).padStart(2,'0');}
+function fromKey(k){var p=k.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
+function diffDays(a,b){return Math.round((b-a)/86400000);}
+function addDays(d,n){var r=new Date(d);r.setDate(r.getDate()+n);return r;}
+function fmtKey(k){var d=fromKey(k);return d.getMonth()+1+'월 '+d.getDate()+'일';}
+
+function load(){try{var v=localStorage.getItem('period_v5');if(v)cycles=JSON.parse(v);}catch(e){}}
+function save(){try{localStorage.setItem('period_v5',JSON.stringify(cycles));}catch(e){}}
+
+// 시작일 목록 (평균 주기 계산용)
+function getStartKeys(){return cycles.map(function(c){return c.start;}).sort();}
+
+function getAvgCycle(){
+  var s=getStartKeys();
+  if(s.length<2)return null;
+  var total=0,cnt=0;
+  for(var i=1;i<s.length;i++){var d=diffDays(fromKey(s[i-1]),fromKey(s[i]));if(d>10&&d<60){total+=d;cnt++;}}
+  return cnt>0?Math.round(total/cnt):null;
+}
+function getCycleLengths(){
+  var s=getStartKeys(), lens=[];
+  for(var i=1;i<s.length;i++){var d=diffDays(fromKey(s[i-1]),fromKey(s[i]));if(d>10&&d<60)lens.push(d);}
+  return lens;
+}
+function getAvgPeriod(){
+  var ps=cycles.filter(function(c){return c.end;});
+  if(!ps.length)return null;
+  var total=0;
+  ps.forEach(function(c){total+=diffDays(fromKey(c.start),fromKey(c.end))+1;});
+  return Math.round(total/ps.length);
+}
+
+function getDayInfo(k){
+  var avg=getAvgCycle();
+  var target=fromKey(k);
+
+  // 생리 기간 파악
+  var isPeriodStart=false, isPeriodMid=false, isPeriodEnd=false, cycleDay=null, sk=null;
+  for(var i=0;i<cycles.length;i++){
+    var c=cycles[i];
+    var sd=fromKey(c.start);
+    if(k===c.start){isPeriodStart=true; cycleDay=1; sk=c.start; break;}
+    if(c.end){
+      var ed=fromKey(c.end);
+      if(target>sd && target<ed){isPeriodMid=true; sk=c.start; cycleDay=diffDays(sd,target)+1; break;}
+      if(k===c.end){isPeriodEnd=true; sk=c.start; cycleDay=diffDays(sd,target)+1; break;}
+    }
+  }
+
+  // 생리 기간 아닌 경우 — 주기일수 계산
+  if(!sk){
+    var sortedStarts=getStartKeys();
+    for(var j=sortedStarts.length-1;j>=0;j--){
+      if(sortedStarts[j]<=k){sk=sortedStarts[j];break;}
+    }
+    if(sk){
+      var day=diffDays(fromKey(sk),target)+1;
+      var nextStart=sortedStarts.find(function(x){return x>sk;});
+      if(!nextStart||target<fromKey(nextStart))cycleDay=day;
+    }
+  }
+
+  // 배란 예상 + 가임기 (배란일 기준 -5일 ~ +1일)
+  var isOvulation=false, isFertile=false;
+  var sortedStarts2=getStartKeys();
+  if(sortedStarts2.length>=2&&avg){
+    var lastSk=sortedStarts2[sortedStarts2.length-1];
+    var ovDate=addDays(fromKey(lastSk),avg-14-1);
+    if(target.getTime()===ovDate.getTime()) isOvulation=true;
+    // 가임기: 배란일 기준 -5일 ~ +1일 (배란일 제외)
+    var fertileStart=addDays(ovDate,-5);
+    var fertileEnd=addDays(ovDate,2);
+    if(!isOvulation && target>=fertileStart && target<=fertileEnd) isFertile=true;
+  }
+
+  // 다음 생리 예상
+  var isNextPeriod=false;
+  if(avg&&sortedStarts2&&sortedStarts2.length>0){
+    var lastDate=fromKey(sortedStarts2[sortedStarts2.length-1]);
+    var predicted=addDays(lastDate,avg);
+    if(key(predicted.getFullYear(),predicted.getMonth(),predicted.getDate())===k)isNextPeriod=true;
+  }
+
+  return{cycleDay:cycleDay,isPeriodStart:isPeriodStart,isPeriodMid:isPeriodMid,isPeriodEnd:isPeriodEnd,isOvulation:isOvulation,isFertile:isFertile,isNextPeriod:isNextPeriod};
+}
+
+function render(){
+  document.getElementById('monthTitle').textContent=cy+'년 '+MONTHS[cm];
+  var today=new Date();
+  var tk=key(today.getFullYear(),today.getMonth(),today.getDate());
+  var first=new Date(cy,cm,1).getDay();
+  var dim=new Date(cy,cm+1,0).getDate();
+  var html='';
+  for(var i=0;i<first;i++)html+='<div class="day empty"></div>';
+  for(var d=1;d<=dim;d++){
+    var k2=key(cy,cm,d);
+    var info=getDayInfo(k2);
+    var dow=(first+d-1)%7;
+    var cls='day';
+    if(dow===0)cls+=' sun';
+    if(dow===6)cls+=' sat';
+    if(k2===tk)cls+=' today';
+    if(info.isPeriodStart)cls+=' period-start';
+    else if(info.isPeriodEnd)cls+=' period-end';
+    else if(info.isPeriodMid)cls+=' period-mid';
+    else if(info.isOvulation)cls+=' ovulation';
+    else if(info.isFertile)cls+=' fertile';
+    else if(info.isNextPeriod)cls+=' next-period';
+    html+='<button class="'+cls+'" onclick="clickDay(\''+k2+'\')">';
+    html+='<span class="day-num">'+d+'</span>';
+    if(info.cycleDay)html+='<span class="period-badge">생리'+info.cycleDay+'</span>';
+    if(info.isOvulation&&!info.isPeriodStart)html+='<span class="pred-label">🥚배란</span>';
+    if(info.isFertile&&!info.isPeriodStart&&!info.isPeriodMid&&!info.isPeriodEnd)html+='<span class="pred-label">🌿가임</span>';
+    if(info.isNextPeriod&&!info.isPeriodStart)html+='<span class="pred-label">🩸예상</span>';
+    html+='</button>';
+  }
+  document.getElementById('days').innerHTML=html;
+  renderStats();
+  renderRecords();
+}
+
+function renderStats(){
+  var avg=getAvgCycle();
+  var lens=getCycleLengths();
+  var avgP=getAvgPeriod();
+  var sortedStarts=getStartKeys();
+  var today=new Date();
+  var tk=key(today.getFullYear(),today.getMonth(),today.getDate());
+
+  // 오늘 주기일수
+  var curDay=null,sk=null;
+  for(var i=sortedStarts.length-1;i>=0;i--){if(sortedStarts[i]<=tk){sk=sortedStarts[i];break;}}
+  if(sk){
+    var d=diffDays(fromKey(sk),today)+1;
+    var nk=sortedStarts.find(function(x){return x>sk;});
+    if(!nk||today<fromKey(nk))curDay=d;
+  }
+
+  // D-day
+  var dday=null;
+  if(avg&&sortedStarts.length>0){
+    var predicted=addDays(fromKey(sortedStarts[sortedStarts.length-1]),avg);
+    dday=diffDays(today,predicted);
+  }
+
+  var minLen=lens.length>0?Math.min.apply(null,lens):null;
+  var maxLen=lens.length>0?Math.max.apply(null,lens):null;
+  var na='<span class="stat-na">-</span>';
+  var html='';
+
+  html+='<div class="stat-card"><div class="stat-label">오늘 주기일수</div>';
+  html+=curDay?'<div><span class="stat-value">'+curDay+'</span><span class="stat-unit">일째</span></div><div class="stat-sub">현재 주기</div>':na+'<div class="stat-sub">기록 필요</div>';
+  html+='</div>';
+
+  html+='<div class="stat-card"><div class="stat-label">평균 주기</div>';
+  html+=avg?'<div><span class="stat-value">'+avg+'</span><span class="stat-unit">일</span></div><div class="stat-sub">'+lens.length+'회 기준</div>':na+'<div class="stat-sub">2회 이상 필요</div>';
+  html+='</div>';
+
+  html+='<div class="stat-card"><div class="stat-label">다음 생리 예상</div>';
+  if(dday!==null){
+    if(dday>0)html+='<div><span class="stat-value">D-'+dday+'</span></div><div class="stat-sub">약 '+dday+'일 후</div>';
+    else if(dday===0)html+='<div class="stat-value" style="font-size:16px">오늘!</div><div class="stat-sub">예상일</div>';
+    else html+='<div><span class="stat-value">D+'+Math.abs(dday)+'</span></div><div class="stat-sub">예상일 지남</div>';
+  } else html+=na+'<div class="stat-sub">2회 이상 필요</div>';
+  html+='</div>';
+
+  html+='<div class="stat-card blue"><div class="stat-label">평균 생리 기간</div>';
+  html+=avgP?'<div><span class="stat-value">'+avgP+'</span><span class="stat-unit">일</span></div><div class="stat-sub">끝날 기록 기준</div>':na+'<div class="stat-sub">끝날 입력 필요</div>';
+  html+='</div>';
+
+  document.getElementById('statsGrid').innerHTML=html;
+}
+
+function renderRecords(){
+  var sorted=[].concat(cycles).sort(function(a,b){return a.start<b.start?1:-1;});
+  var allStarts=getStartKeys();
+  var rhtml='';
+  if(!sorted.length){
+    rhtml='<div class="empty-msg">아직 기록이 없어요 🌸<br><small>달력에서 날짜를 눌러 추가하세요</small></div>';
+  } else {
+    sorted.forEach(function(c){
+      var d=fromKey(c.start);
+      var idx=allStarts.indexOf(c.start);
+      var sub='';
+      if(idx>0){var len=diffDays(fromKey(allStarts[idx-1]),fromKey(c.start));if(len>10&&len<60)sub='이전 주기 '+len+'일';}
+      var endTxt=c.end?'~ '+fmtKey(c.end):'끝날 미입력';
+      rhtml+='<div class="record-item"><div>';
+      rhtml+='<div class="rec-main">🩸 '+d.getFullYear()+'년 '+(d.getMonth()+1)+'월 '+d.getDate()+'일 ~ '+endTxt+'</div>';
+      if(sub)rhtml+='<div class="rec-sub">'+sub+'</div>';
+      rhtml+='</div>';
+      rhtml+='<div style="display:flex;gap:4px;align-items:center;">';
+      if(!c.end)rhtml+='<button onclick="editEnd(\''+c.start+'\')" style="background:#D6F0E0;border:none;border-radius:8px;padding:4px 8px;font-size:11px;color:#3A8C5C;cursor:pointer;font-weight:700;">끝날↓</button>';
+      rhtml+='<button onclick="remove(\''+c.start+'\')">✕</button>';
+      rhtml+='</div></div>';
+    });
+  }
+  document.getElementById('recordList').innerHTML=rhtml;
+}
+
+// ---- 모달 ----
+function clickDay(k){
+  pending={start:k,end:null};
+  updateModalUI();
+  document.getElementById('overlay').classList.add('show');
+}
+
+function updateModalUI(){
+  var s=pending.start, e=pending.end;
+  document.getElementById('modalSub').innerHTML=s?('<span class="modal-date-highlight">'+fmtKey(s)+'</span> 부터의 생리를 기록해요'):'시작일을 먼저 선택해주세요';
+  var sb=document.getElementById('startBtn');
+  var eb=document.getElementById('endBtn');
+  sb.textContent=s?fmtKey(s):'날짜 선택';
+  sb.className='date-val'+(s?' filled':'');
+  eb.textContent=e?fmtKey(e):'날짜 선택';
+  eb.className='date-val'+(e?' filled':'');
+  document.getElementById('btnOk').disabled=!s||!e;
+}
+
+function closeModal(e){
+  if(!e||e.target===document.getElementById('overlay')){
+    document.getElementById('overlay').classList.remove('show');
+    pending={start:null,end:null};
+  }
+}
+
+function confirmAdd(skipEnd){
+  if(!pending.start)return;
+  var exists=cycles.find(function(c){return c.start===pending.start;});
+  if(!exists){
+    cycles.push({start:pending.start, end:skipEnd?null:pending.end});
+    cycles.sort(function(a,b){return a.start<b.start?-1:1;});
+    save();
+  }
+  document.getElementById('overlay').classList.remove('show');
+  pending={start:null,end:null};
+  render();
+  toast(skipEnd?'시작일만 저장됐어요 🌸':'생리 기간이 저장됐어요 🌸');
+}
+
+function editEnd(startKey){
+  pending={start:startKey,end:null};
+  openPicker('end');
+}
+
+function remove(startKey){
+  cycles=cycles.filter(function(c){return c.start!==startKey;});
+  save();render();toast('삭제했어요');
+}
+
+// ---- 날짜 선택 팝업 ----
+var dpCy=cy, dpCm=cm;
+function openPicker(mode){
+  pickerMode=mode;
+  var ref=mode==='end'&&pending.start?fromKey(pending.start):new Date();
+  dpCy=ref.getFullYear(); dpCm=ref.getMonth();
+  renderPicker();
+  document.getElementById('dpOverlay').classList.add('show');
+}
+function closePicker(e){
+  if(!e||e.target===document.getElementById('dpOverlay')){
+    document.getElementById('dpOverlay').classList.remove('show');
+    pickerMode=null;
+    // 끝날 편집 중 닫히면 overlay도 닫기
+  }
+}
+function renderPicker(){
+  var today=key(new Date().getFullYear(),new Date().getMonth(),new Date().getDate());
+  document.getElementById('dpTitle').textContent=(pickerMode==='start'?'🩸 시작일':'🏁 끝난 날')+' 선택';
+  // 월 네비게이션
+  document.getElementById('dpMonthNav').innerHTML=
+    '<button onclick="dpChangeMonth(-1)">‹</button>'+
+    '<span>'+dpCy+'년 '+MONTHS[dpCm]+'</span>'+
+    '<button onclick="dpChangeMonth(1)">›</button>';
+  var first=new Date(dpCy,dpCm,1).getDay();
+  var dim=new Date(dpCy,dpCm+1,0).getDate();
+  var startKey=pending.start;
+  var html='<div class="dp-grid">';
+  ['일','월','화','수','목','금','토'].forEach(function(w,i){
+    html+='<div class="dp-weekday'+(i===0?' sun':i===6?' sat':'')+'" >'+w+'</div>';
+  });
+  for(var i=0;i<first;i++)html+='<div class="dp-day empty"></div>';
+  for(var d=1;d<=dim;d++){
+    var k2=key(dpCy,dpCm,d);
+    var disabled=pickerMode==='end'&&startKey&&k2<startKey;
+    var selected=(pickerMode==='start'&&k2===pending.start)||(pickerMode==='end'&&k2===pending.end);
+    var inRange=pickerMode==='end'&&startKey&&pending.end&&k2>startKey&&k2<pending.end;
+    var dow=(first+d-1)%7;
+    var cls='dp-day';
+    if(disabled) cls+=' disabled';
+    else if(selected) cls+=' selected';
+    else if(inRange) cls+=' in-range';
+    else if(k2===today) cls+=' today';
+    if(!selected && !disabled){ if(dow===0) cls+=' sun'; else if(dow===6) cls+=' sat'; }
+    var onclick=disabled?'':'onclick="pickDate(\''+k2+'\')"';
+    html+='<button class="'+cls+'" '+onclick+'>'+d+'</button>';
+  }
+  html+='</div>';
+  document.getElementById('dpGrid').innerHTML=html;
+}
+function dpChangeMonth(d){
+  dpCm+=d;
+  if(dpCm<0){dpCm=11;dpCy--;}
+  if(dpCm>11){dpCm=0;dpCy++;}
+  renderPicker();
+}
+function pickDate(k){
+  if(pickerMode==='start'){
+    pending.start=k;
+    if(pending.end&&pending.end<k)pending.end=null;
+  } else {
+    pending.end=k;
+    // 끝날 편집 모드인지 확인
+    var editMode=!document.getElementById('overlay').classList.contains('show');
+    if(editMode){
+      // editEnd 흐름: 기존 레코드에 end 업데이트
+      var c=cycles.find(function(x){return x.start===pending.start;});
+      if(c){c.end=k;save();}
+      document.getElementById('dpOverlay').classList.remove('show');
+      pickerMode=null;
+      pending={start:null,end:null};
+      render();
+      toast('끝난 날이 저장됐어요 🌸');
+      return;
+    }
+  }
+  document.getElementById('dpOverlay').classList.remove('show');
+  pickerMode=null;
+  updateModalUI();
+}
+
+function changeMonth(d){cm+=d;if(cm<0){cm=11;cy--;}if(cm>11){cm=0;cy++;}render();}
+function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(function(){t.classList.remove('show');},2500);}
+
+load();render();
+</script>
+</body>
+</html>
